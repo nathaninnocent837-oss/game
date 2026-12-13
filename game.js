@@ -7513,8 +7513,11 @@ const Shop = (()=>{
     btn.classList.toggle('has-gift', !!gift);
   }
   function init(){
-    const shopBtn = document.getElementById('btn-shop'), characterBtn = document.getElementById('btn-character');
-    if (shopBtn && characterBtn && characterBtn.previousElementSibling !== shopBtn) characterBtn.parentNode.insertBefore(shopBtn, characterBtn); // à gauche du bouton personnage
+    const shopBtn = document.getElementById('btn-shop'), equipmentBtn = document.getElementById('btn-equipment'), characterBtn = document.getElementById('btn-character');
+    if (shopBtn && equipmentBtn && characterBtn && shopBtn.parentElement === equipmentBtn.parentElement && equipmentBtn.parentElement === characterBtn.parentElement) {
+      equipmentBtn.insertAdjacentElement('afterend', shopBtn);
+      shopBtn.insertAdjacentElement('afterend', characterBtn);
+    }
     if (shopBtn){ shopBtn.setAttribute('aria-label', 'Magasin'); shopBtn.classList.remove('disabled'); }
     refreshBadge(); setInterval(refreshBadge, 60000);
   }
