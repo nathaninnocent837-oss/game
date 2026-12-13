@@ -14,8 +14,15 @@
     { id: "bluwer", name: "Bluwer", icon: "🔵", color: "#4d8dff", desc: "10 001 PV, 1 000 dégâts et vitesse ×2 pendant 31 secondes." },
     { id: "animo", name: "Animo", icon: "🐆", color: "#ff7a2b", desc: "Dash éclair sur 5 joueurs : ils sont tués instantanément." },
     { id: "archi", name: "Archi bombé", icon: "💣", color: "#8fd16a", desc: "Compte à rebours, puis une bombe élimine tout le monde. Brouillard mortel 5 s. Recharge 45 s." },
-    { id: "conceric", name: "Conceric", icon: "🎤", color: "#ff3df0", desc: "Concert de 15 s : tout le monde danse, sauf toi qui fais 1 000 dégâts." }
+    { id: "conceric", name: "Conceric", icon: "🎤", color: "#ff3df0", desc: "Concert de 15 s : tout le monde danse, sauf toi qui fais 1 000 dégâts." },
+    { id: "invisible", name: "Invisible", icon: "👻", color: "#bfefff", plus: true, desc: "Invisible pendant 5 secondes. Réservé au Pass Trugo+ (palier 15)." }
   ];
+  function locked(id) {
+    for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id && ITEMS[i].plus) {
+      try { return !(typeof Shop !== "undefined" && Shop.hasInvisible()); } catch (e) { return true; }
+    }
+    return false;
+  }
   var N = ITEMS.length, DEFAULT_SEL = ["ice", "fog", "heal"];
   var STEP = 0.62; // angle (rad) entre deux equipements sur le tambour
   var sel = DEFAULT_SEL.slice(), wheels = [], root = null, sound = true, actx = null, spinning = 0;
@@ -46,8 +53,8 @@
     var list = [];
     try { if (typeof APP !== "undefined" && Array.isArray(APP.equipment)) list = APP.equipment.slice(); } catch (e) {}
     var out = [];
-    list.forEach(function (t) { if (ITEMS.some(function (i) { return i.id === t; }) && out.indexOf(t) < 0) out.push(t); });
-    ITEMS.forEach(function (i) { if (out.length < 3 && out.indexOf(i.id) < 0) out.push(i.id); });
+    list.forEach(function (t) { if (ITEMS.some(function (i) { return i.id === t; }) && out.indexOf(t) < 0 && !locked(t)) out.push(t); });
+    ITEMS.forEach(function (i) { if (out.length < 3 && out.indexOf(i.id) < 0 && !locked(i.id)) out.push(i.id); });
     return out.slice(0, 3);
   }
   function save() {
@@ -93,6 +100,7 @@
       var tk = takenBy(item.id, this.slot);
       it.classList.toggle("taken", tk >= 0);
       if (tk >= 0) it.querySelector(".tk").textContent = "N°" + (tk + 1);
+      else if (locked(item.id)) { it.querySelector(".tk").textContent = "🔒 Trugo+"; it.classList.add("taken"); }
       var vis = Math.abs(th) < 1.45;
       it.style.opacity = vis ? Math.max(0, Math.pow(Math.max(0, cos), 1.6)) : 0;
       it.style.transform = "translate(-50%,-50%) translateY(" + (R * Math.sin(th)).toFixed(1) + "px) scale(" + (0.72 + 0.28 * Math.max(0, cos)).toFixed(3) + "," + Math.max(0.05, cos).toFixed(3) + ")";
@@ -177,6 +185,10 @@
   function settle(w) {
     var type = ITEMS[mod(Math.round(w.p), N)].id, slot = w.slot, old = sel[slot];
     if (old === type) { refreshAll(); return; }
+    if (locked(type)) {                              // Invisible : réservé au Pass Trugo+
+      try { Shop.toast("🔒 Invisible : réservé au Pass Trugo+ (palier 15)"); } catch (e) {}
+      w.go(nearestIdx(w.p, old), 450); return;
+    }
     var j = takenBy(type, slot);
     sel[slot] = type;
     if (j >= 0) {                                   // echange : l'autre roulette prend l'ancien equipement
@@ -194,7 +206,7 @@
   /* ----- tirage au sort (machine a sous) ----- */
   function draw() {
     if (spinning) return;
-    var pool = ITEMS.map(function (i) { return i.id; });
+    var pool = ITEMS.filter(function (i) { return !locked(i.id); }).map(function (i) { return i.id; });
     for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
     sel = pool.slice(0, 3); spinning = 3;
     var btn = root.querySelector(".ew-draw"); btn.disabled = true;
