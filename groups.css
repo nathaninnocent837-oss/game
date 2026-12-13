@@ -157,9 +157,9 @@
 .gp-lightbox img{max-width:96%;max-height:94%;border-radius:8px}
 .gp-skel{color:var(--text-dim);text-align:center;padding:2rem;font-size:.85rem}
 /* bouton lobby */
-#btn-shop .gp-ico{position:relative;display:inline-flex}
-#btn-shop .gp-lobby-badge{position:absolute;top:-7px;right:-9px;min-width:18px;height:18px;border-radius:99px;background:var(--coral);color:#fff;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
-#btn-shop .gp-lobby-badge[hidden]{display:none!important}
+#btn-groups .gp-ico{position:relative;display:inline-flex}
+#btn-groups .gp-lobby-badge{position:absolute;top:-7px;right:-9px;min-width:18px;height:18px;border-radius:99px;background:var(--coral);color:#fff;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+#btn-groups .gp-lobby-badge[hidden]{display:none!important}
 /* responsive : une seule colonne */
 @media (max-width:720px){
   #panel-groups{padding:0}
