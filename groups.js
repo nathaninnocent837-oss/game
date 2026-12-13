@@ -1,6 +1,6 @@
 /* ============================================================
    TRUGO \u2014 Groupes (client). NOUVEAU FICHIER : n'alt\u00e8re ni game.js ni teams.js.
-   Remplace le bouton \u00ab Magasin \u00bb du lobby par \u00ab Groupe \u00bb et ouvre son propre panneau.
+   Ajoute un bouton \u00ab Groupe \u00bb distinct du bouton \u00ab Magasin \u00bb du lobby.
    D\u00e9pend de : /api/groups (routes/groups.js) et groups.css.
    ============================================================ */
 (function () {
@@ -232,23 +232,24 @@
   }
 
   function installButton() {
-    var b = document.getElementById("btn-shop");
+    var b = document.getElementById("btn-groups");
     if (!b) {
-      var all = document.querySelectorAll("button");
-      for (var i = 0; i < all.length; i++) if (/magasin|shop/i.test(all[i].textContent)) { b = all[i]; break; }
+      var shopBtn = document.getElementById("btn-shop");
+      if (!shopBtn) return false;
+      b = shopBtn.cloneNode(false);
+      b.id = "btn-groups";
+      shopBtn.parentNode.insertBefore(b, shopBtn);
     }
-    if (!b || b.dataset.groups) return !!(b && b.dataset.groups);
-    var nb = b.cloneNode(false);               // clone sans les anciens \u00e9couteurs
-    nb.id = b.id || "btn-shop";
-    nb.dataset.groups = "1";
-    nb.classList.remove("disabled");
-    nb.removeAttribute("disabled");
-    nb.title = "Groupes et chat";
+    if (b.dataset.groups) return true;
+    b.dataset.groups = "1";
+    b.classList.remove("disabled", "has-gift");
+    b.removeAttribute("disabled");
+    b.setAttribute("aria-label", "Groupes");
+    b.title = "Groupes et chat";
     var label = b.querySelector("span");
     var labelTag = label ? label.tagName.toLowerCase() : "span";
-    nb.innerHTML = '<span class="gp-ico">' + ic("users") + '<i class="gp-lobby-badge" id="gp-lobby-badge" hidden></i></span><' + labelTag + '>Groupe</' + labelTag + ">";
-    b.parentNode.replaceChild(nb, b);
-    nb.addEventListener("click", function () { openPanel(); });
+    b.innerHTML = '<span class="gp-ico">' + ic("users") + '<i class="gp-lobby-badge" id="gp-lobby-badge" hidden></i></span><' + labelTag + '>Groupe</' + labelTag + ">";
+    b.addEventListener("click", function () { openPanel(); });
     return true;
   }
   // l'ancien bouton \u00ab chat \u00bb du Center (s'il existe) ouvre aussi le nouveau chat
