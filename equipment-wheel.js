@@ -17,6 +17,11 @@
     { id: "conceric", name: "Conceric", icon: "🎤", color: "#ff3df0", desc: "Concert de 15 s : tout le monde danse, sauf toi qui fais 1 000 dégâts." },
     { id: "invisible", name: "Invisible", icon: "👻", color: "#bfefff", plus: true, desc: "Invisible pendant 5 secondes. Réservé au Pass Trugo+ (palier 15)." }
   ];
+  /* 01/01/2027 00h (Paris) : nouvelle saison, 4 equipements retires */
+  try {
+    if (Date.now() >= Date.parse("2027-01-01T00:00:00+01:00") || localStorage.getItem("trugo_event_preview") === "retired")
+      ITEMS = ITEMS.filter(function (i) { return ["dancing", "nightark", "bluwer", "conceric"].indexOf(i.id) < 0; });
+  } catch (e) {}
   function locked(id) {
     for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id && ITEMS[i].plus) {
       try { return !(typeof Shop !== "undefined" && Shop.hasInvisible()); } catch (e) { return true; }
