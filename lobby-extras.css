@@ -133,3 +133,41 @@ html.royal .lv2-bub { background: linear-gradient(180deg, #fff6c9, #ffe58a); col
 html.royal .shop .shop-wrap, html.royal #pass-view { filter: hue-rotate(272deg) saturate(1.08); }
 html.royal .shop .garland, html.royal .shop .shop-lights { display: none; }
 html.royal #shop h2 { -webkit-text-fill-color: #fff; background: none; }
+
+/* ===== animation de recherche de mode ===== */
+#tmode{position:fixed;inset:0;z-index:99990;background:radial-gradient(ellipse at 50% 60%,#1a0836 0%,#07021a 60%,#02000a 100%);overflow:hidden;font-family:inherit;animation:tmIn .35s ease-out;color:#fff}
+#tmode.out{opacity:0;transition:opacity .35s}
+@keyframes tmIn{from{opacity:0}to{opacity:1}}
+#tmode .tm-cv{position:absolute;inset:0}
+#tmode .tm-vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%);pointer-events:none}
+#tmode .tm-scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);mix-blend-mode:overlay;pointer-events:none}
+#tmode .tm-top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:900;letter-spacing:.35em;font-size:clamp(11px,2.4vh,16px);color:#cfe;text-shadow:0 0 10px var(--mc)}
+#tmode .tm-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mc);box-shadow:0 0 12px var(--mc);margin-right:10px;animation:tmBl .5s infinite alternate}
+@keyframes tmBl{to{opacity:.2}}
+#tmode .tm-mid{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;width:96vw}
+#tmode .tm-ring{position:absolute;left:50%;top:min(9vh,56px);width:min(46vh,300px);height:min(46vh,300px);border-radius:50%;border:3px solid var(--mc);box-shadow:0 0 30px var(--mc),inset 0 0 30px var(--mc);transform:translate(-50%,-50%);animation:tmSp 1.6s linear infinite;border-top-color:transparent;border-bottom-color:transparent}
+#tmode .tm-ring.r2{width:min(34vh,220px);height:min(34vh,220px);animation-direction:reverse;animation-duration:1.1s;border-color:#fff;border-left-color:transparent;border-right-color:transparent;box-shadow:0 0 18px #fff}
+@keyframes tmSp{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#tmode .tm-ico{position:relative;font-size:min(16vh,96px);filter:drop-shadow(0 0 18px var(--mc));animation:tmBob 1s ease-in-out infinite alternate;opacity:.5;transform:scale(.8)}
+@keyframes tmBob{to{transform:translateY(-8px) scale(.85)}}
+#tmode .tm-name{position:relative;margin-top:1.6vh;font-weight:900;font-size:clamp(26px,9vh,64px);letter-spacing:.08em;color:#fff;text-shadow:0 0 8px #fff,0 0 22px var(--mc),0 0 48px var(--mc);opacity:.85}
+#tmode .tm-name.gl{transform:translateX(3px);text-shadow:-3px 0 #ff2d95,3px 0 #2de2ff,0 0 22px var(--mc)}
+#tmode .tm-sub{margin-top:1vh;font-size:clamp(12px,3vh,20px);letter-spacing:.2em;text-transform:uppercase;color:#d8c8ff;opacity:0;transition:opacity .4s}
+#tmode .tm-rk{display:inline-block;margin-top:1.2vh;padding:4px 14px;border:2px solid #ffcf3a;border-radius:99px;color:#ffcf3a;font-weight:900;letter-spacing:.2em;box-shadow:0 0 14px #ffcf3a;opacity:0}
+#tmode.lock .tm-rk{opacity:1}
+#tmode.lock .tm-ico{opacity:1;animation:tmPop .6s cubic-bezier(.2,1.6,.4,1) both,tmPulse .6s .6s ease-in-out infinite alternate}
+@keyframes tmPop{from{transform:scale(2.4) rotate(-20deg)}to{transform:scale(1)}}
+@keyframes tmPulse{to{transform:scale(1.1)}}
+#tmode.lock .tm-name{opacity:1;animation:tmSlam .5s cubic-bezier(.2,1.5,.4,1) both,tmNeon .35s .5s infinite alternate}
+@keyframes tmSlam{from{transform:scale(2.2);letter-spacing:.5em;opacity:0}to{transform:scale(1);letter-spacing:.08em;opacity:1}}
+@keyframes tmNeon{to{text-shadow:0 0 6px #fff,0 0 14px var(--mc),0 0 30px var(--mc)}}
+#tmode.lock .tm-sub{opacity:1}
+#tmode.lock .tm-ring{animation-duration:3.5s;border-color:var(--mc)}
+#tmode .tm-bar{position:absolute;left:8vw;right:8vw;bottom:calc(5vh + env(safe-area-inset-bottom));height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;box-shadow:0 0 14px rgba(255,255,255,.1)}
+#tmode .tm-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2de2ff,var(--mc),#fff);box-shadow:0 0 12px var(--mc)}
+#tmode .tm-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#tmode.lock .tm-flash{animation:tmFl .6s ease-out}
+@keyframes tmFl{from{opacity:.85}to{opacity:0}}
+#tmode.go .tm-flash{animation:tmGo .9s ease-in forwards}
+@keyframes tmGo{from{opacity:0}to{opacity:1}}
+#tmode.go .tm-st{color:#fff;text-shadow:0 0 16px #fff}

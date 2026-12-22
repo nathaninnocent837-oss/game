@@ -232,3 +232,158 @@
   setInterval(function () { try { if (document.documentElement.classList.contains('royal')) royalText(); } catch (_) {} }, 400);
   setTimeout(function () { try { d8Build(); hookWins(); royalSync(); } catch (_) {} }, 300);
 })();
+
+/* =========================================================
+   ANIMATION DE RECHERCHE DE MODE (remplace les videos d'annonce
+   a partir du 23/12/2026 00h) : neons, projecteurs, applaudissements.
+   Duree : 6,4 s. API : TrugoMode.on() / TrugoMode.play(mode, ranked, done)
+========================================================= */
+(function () {
+  var FROM = Date.parse('2026-12-23T00:00:00+01:00');
+  var DUR = 6400;
+  var INFO = {
+    frappe: { n: 'FRAPPE DOLLING', i: '🥊', c: '#ff2d95', d: 'Frappe tout ce qui bouge' },
+    couronne: { n: 'COURONNE HUNTER', i: '👑', c: '#ffcf3a', d: 'Prends la couronne, garde-la' },
+    maxitrone: { n: 'MAXITRONE', i: '⚡', c: '#2de2ff', d: 'Un seul survivant' }
+  };
+  var running = false;
+  function on() {
+    try {
+      if (new URLSearchParams(location.search).get('modeanim') === '1' || localStorage.getItem('trugo_modeanim') === '1') return true;
+      if (new URLSearchParams(location.search).get('modeanim') === '0') return false;
+    } catch (e) {}
+    return Date.now() >= FROM;
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---- son : applaudissements synthetises (rafales de bruit filtre) ---- */
+  function makeAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    var ctx = new AC(); try { ctx.resume(); } catch (e) {}
+    var master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+    var len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    function noise(t, dur, f, q, g, pan) {
+      var s = ctx.createBufferSource(); s.buffer = buf;
+      var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      var gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.004); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      var node = gn;
+      if (ctx.createStereoPanner) { var p = ctx.createStereoPanner(); p.pan.value = pan || 0; gn.connect(p); node = p; }
+      s.connect(bp); bp.connect(gn); node.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    }
+    function tone(t, f, dur, type, g, f2) {
+      var o = ctx.createOscillator(), gn = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    }
+    var t0 = ctx.currentTime + 0.05;
+    /* nappe de foule + whoosh d'ouverture */
+    noise(t0, 5.8, 700, 0.5, 0.05, 0); noise(t0 + 0.2, 1.2, 400, 0.8, 0.12, 0);
+    tone(t0, 90, 1.3, 'sawtooth', 0.12, 700);
+    /* roulement : bips qui accelerent pendant le defilement des modes */
+    for (var k = 0; k < 14; k++) tone(t0 + 1.25 + k * (0.09 + (14 - k) * 0.012), 520 + k * 38, 0.07, 'square', 0.05);
+    /* verrouillage : impact + accord */
+    var tl = t0 + 2.45;
+    tone(tl, 120, 0.7, 'sine', 0.5, 38); noise(tl, 0.5, 180, 0.6, 0.35, 0);
+    [392, 494, 587, 784].forEach(function (f, i) { tone(tl + 0.04 * i, f, 1.5, 'sawtooth', 0.07); tone(tl + 0.04 * i, f * 2, 1.2, 'triangle', 0.04); });
+    /* applaudissements : densite croissante puis decroissante */
+    var tA = t0 + 2.5, n = 0;
+    for (var tt = 0; tt < 3.4; tt += 0.012 + Math.random() * 0.02) {
+      var env = tt < 0.7 ? tt / 0.7 : Math.max(0.1, 1 - (tt - 0.7) / 3.0);
+      if (Math.random() < env) noise(tA + tt, 0.03 + Math.random() * 0.04, 1500 + Math.random() * 2600, 1.2 + Math.random() * 2, 0.10 + Math.random() * 0.22, Math.random() * 2 - 1);
+      if (++n > 700) break;
+    }
+    /* petits cris de foule (formants) */
+    for (var j = 0; j < 7; j++) tone(tA + 0.2 + Math.random() * 2.2, 300 + Math.random() * 300, 0.5, 'sawtooth', 0.012, 420 + Math.random() * 250);
+    /* fanfare finale montante */
+    var tf = t0 + 5.1;
+    [523, 659, 784, 1047].forEach(function (f, i) { tone(tf + i * 0.11, f, 0.5, 'square', 0.06); });
+    return { stop: function () { try { master.gain.setTargetAtTime(0, ctx.currentTime, 0.08); setTimeout(function () { try { ctx.close(); } catch (e) {} }, 500); } catch (e) {} } };
+  }
+
+  /* ---- visuels : canvas (grille neon, faisceaux, etincelles, confettis) ---- */
+  function play(mode, ranked, done) {
+    if (running) return; running = true;
+    var inf = INFO[mode] || INFO.frappe;
+    var root = document.createElement('div'); root.id = 'tmode';
+    root.style.setProperty('--mc', inf.c);
+    var names = Object.keys(INFO).map(function (k) { return INFO[k].n; });
+    root.innerHTML = '<canvas class="tm-cv"></canvas><div class="tm-vig"></div><div class="tm-scan"></div>'
+      + '<div class="tm-top"><span class="tm-dot"></span><span class="tm-st">RECHERCHE DU MODE…</span></div>'
+      + '<div class="tm-mid"><div class="tm-ring"></div><div class="tm-ring r2"></div><div class="tm-ico">' + inf.i + '</div>'
+      + '<div class="tm-name" data-t="' + esc(inf.n) + '">' + esc(names[0]) + '</div>'
+      + '<div class="tm-sub">' + esc(inf.d) + '</div>' + (ranked ? '<div class="tm-rk">🏆 CLASSÉ</div>' : '') + '</div>'
+      + '<div class="tm-bar"><i></i></div><div class="tm-flash"></div>';
+    document.body.appendChild(root);
+    var cv = root.querySelector('canvas'), g = cv.getContext('2d');
+    var W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
+    function size() { W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+    size(); addEventListener('resize', size);
+    var aud = null; try { aud = makeAudio(); } catch (e) {}
+    var nameEl = root.querySelector('.tm-name'), st = root.querySelector('.tm-st'), bar = root.querySelector('.tm-bar i');
+    var parts = [], start = performance.now(), raf = 0, ended = false, locked = false, lastName = 0, ni = 0;
+    var cols = [inf.c, '#ffffff', '#2de2ff', '#ff2d95', '#ffcf3a', '#9b5cff'];
+    function burst(x, y, n, sp, conf) {
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * 6.283, v = sp * (0.3 + Math.random());
+        parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (conf ? sp * 0.4 : 0), l: 0, m: 1 + Math.random() * (conf ? 2.2 : 1), c: cols[(Math.random() * cols.length) | 0], s: conf ? 4 + Math.random() * 5 : 1.5 + Math.random() * 2, conf: conf, r: Math.random() * 6 });
+      }
+    }
+    function finish() {
+      if (ended) return; ended = true; cancelAnimationFrame(raf); removeEventListener('resize', size);
+      if (aud) aud.stop();
+      root.classList.add('out'); setTimeout(function () { try { root.remove(); } catch (e) {} running = false; }, 350);
+      try { done && done(); } catch (e) { console.error(e); }
+    }
+    function frame(now) {
+      if (ended) return;
+      var t = now - start, p = Math.min(1, t / DUR);
+      g.clearRect(0, 0, W, H);
+      var cx = W / 2, cy = H * 0.5, hz = H * 0.58;
+      /* grille neon en perspective */
+      g.save(); g.lineWidth = 1.2; g.shadowBlur = 10; g.shadowColor = inf.c; g.strokeStyle = inf.c; g.globalAlpha = 0.55;
+      for (var i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(cx + i * 14, hz); g.lineTo(cx + i * W * 0.13, H); g.stroke(); }
+      var off = (t / 700) % 1;
+      for (var r = 0; r < 11; r++) { var q = (r + off) / 11, y = hz + (H - hz) * q * q; g.globalAlpha = 0.2 + 0.5 * q; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      g.restore();
+      /* faisceaux de projecteurs */
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (var b = 0; b < 6; b++) {
+        var side = b % 2 ? 1 : -1, bx = cx + side * (W * (0.18 + 0.12 * ((b / 2) | 0))), sw = Math.sin(t / 520 + b * 1.7) * W * 0.22;
+        var gr = g.createLinearGradient(bx, 0, bx + sw, H); gr.addColorStop(0, cols[b % cols.length] + 'cc'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.globalAlpha = locked ? 0.28 : 0.16;
+        g.beginPath(); g.moveTo(bx - 8, 0); g.lineTo(bx + 8, 0); g.lineTo(bx + sw + 90, H); g.lineTo(bx + sw - 90, H); g.closePath(); g.fill();
+      }
+      g.restore();
+      /* particules */
+      for (var k = parts.length - 1; k >= 0; k--) {
+        var o = parts[k]; o.l += 0.016; if (o.l > o.m) { parts.splice(k, 1); continue; }
+        o.x += o.vx * 0.016; o.y += o.vy * 0.016; o.vy += (o.conf ? 260 : 60) * 0.016; o.r += 0.15;
+        g.globalAlpha = Math.max(0, 1 - o.l / o.m); g.fillStyle = o.c;
+        if (o.conf) { g.save(); g.translate(o.x, o.y); g.rotate(o.r); g.fillRect(-o.s / 2, -o.s / 4, o.s, o.s / 2); g.restore(); }
+        else { g.shadowBlur = 8; g.shadowColor = o.c; g.beginPath(); g.arc(o.x, o.y, o.s, 0, 6.283); g.fill(); g.shadowBlur = 0; }
+      }
+      g.globalAlpha = 1;
+      bar.style.width = (p * 100).toFixed(1) + '%';
+      /* phases */
+      if (t < 1200) { st.textContent = 'RECHERCHE DU MODE…'; if (Math.random() < 0.3) burst(cx + (Math.random() - 0.5) * W * 0.6, hz, 2, 120, false); }
+      else if (t < 2450) {
+        st.textContent = 'ANALYSE DES COMBATTANTS…';
+        if (t - lastName > 70 + (t - 1200) * 0.12) { lastName = t; ni = (ni + 1) % names.length; nameEl.textContent = names[ni]; nameEl.classList.toggle('gl'); }
+      } else if (!locked) {
+        locked = true; nameEl.textContent = nameEl.dataset.t; root.classList.add('lock'); st.textContent = 'MODE TROUVÉ !';
+        burst(cx, cy, 90, 420, false); burst(cx, cy * 0.4, 110, 380, true);
+      } else if (t < 5000 && Math.random() < 0.22) {
+        burst(Math.random() * W, H * 0.15 + Math.random() * H * 0.3, 18, 200, Math.random() < 0.6);
+      }
+      if (t > 3600 && t < 3640) st.textContent = 'PRÉPARE-TOI…';
+      if (t > 5000) { st.textContent = 'C’EST PARTI !'; root.classList.add('go'); }
+      if (t >= DUR) return finish();
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    setTimeout(finish, DUR + 900);   // filet de securite si l'onglet est en arriere-plan
+  }
+  window.TrugoMode = { on: on, play: play };
+})();
