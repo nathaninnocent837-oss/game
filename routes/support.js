@@ -11,6 +11,10 @@
  *   POST /admin/grant-plus          (admin) { username, until? }   donne le Trugo+
  *   POST /admin/revoke-plus         (admin) { username }
  *   POST /admin/reset-password      (admin) { username }           -> mot de passe TEMPORAIRE (affiché une fois)
+ *   GET  /announcement              (public)         -> { text, created_at }  (annonce de l'admin affichée dans « Infos »)
+ *   POST /admin/announce            (admin) { text }                 (texte vide = retirer l'annonce)
+ *   POST /equip-use                 (connecté) { item }              compte une utilisation d'équipement
+ *   GET  /equip-stats?range=week|month|all (connecté)                -> { items:[{item,n}], total }
  *
  * Les mots de passe sont chiffrés (bcrypt) : personne ne peut les lire, pas même l'admin.
  * L'admin peut seulement en générer un nouveau temporaire.
@@ -38,10 +42,19 @@ function ensureSchema() {
     await pool.query(`CREATE TABLE IF NOT EXISTS plus_grants (
       user_id ${idType} PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, until TIMESTAMPTZ NOT NULL,
       granted_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS announcements (id SERIAL PRIMARY KEY, text TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS equip_uses (day DATE NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, item))`);
   })().catch((e) => { schemaP = null; throw e; });
   return schemaP;
 }
 
+const EQUIP_IDS = ["ice", "fog", "heal", "cow", "bolt", "mortar", "dancing", "nightark", "bluwer", "animo", "archi", "conceric", "invisible"];
+const useTimes = new Map();
+function tooFastUse(id) {
+  const now = Date.now(), list = (useTimes.get(id) || []).filter((x) => now - x < 60000);
+  if (list.length >= 30) { useTimes.set(id, list); return true; }
+  list.push(now); useTimes.set(id, list); return false;
+}
 const hits = new Map();
 function tooMany(ip) {
   const now = Date.now(), list = (hits.get(ip) || []).filter((x) => now - x < 15 * 60 * 1000);
@@ -110,6 +123,36 @@ module.exports = function (router) {
     if (!u) return res.status(404).json({ error: "Joueur introuvable." });
     await pool.query("DELETE FROM plus_grants WHERE user_id = $1", [u.id]);
     res.json({ message: "Trugo+ offert retiré à " + u.username + "." });
+  }));
+
+  router.get("/announcement", wrap(async (req, res) => {
+    const r = await pool.query("SELECT text, created_at FROM announcements ORDER BY id DESC LIMIT 1");
+    const a = r.rows[0];
+    res.json(a && a.text ? { text: a.text, created_at: a.created_at } : { text: "", created_at: null });
+  }));
+  router.post("/admin/announce", adminOnly, wrap(async (req, res) => {
+    const text = clean(req.body && req.body.text, 1200);
+    await pool.query("INSERT INTO announcements (text) VALUES ($1)", [text]);
+    res.json({ message: text ? "Annonce publiée." : "Annonce retirée." });
+  }));
+
+  router.post("/equip-use", wrap(async (req, res) => {
+    const id = req.session && req.session.userId;
+    if (!id) return res.status(401).json({ error: "Connexion requise." });
+    const item = clean(req.body && req.body.item, 20);
+    if (EQUIP_IDS.indexOf(item) < 0) return res.status(400).json({ error: "Équipement inconnu." });
+    if (tooFastUse(String(id))) return res.status(429).json({ error: "Trop vite." });
+    await pool.query(`INSERT INTO equip_uses (day, item, n) VALUES ((now() AT TIME ZONE 'Europe/Paris')::date, $1, 1)
+      ON CONFLICT (day, item) DO UPDATE SET n = equip_uses.n + 1`, [item]);
+    res.json({ ok: true });
+  }));
+  router.get("/equip-stats", wrap(async (req, res) => {
+    if (!(req.session && req.session.userId)) return res.status(401).json({ error: "Connexion requise." });
+    const days = { week: 7, month: 30 }[String(req.query.range)] || 0;
+    const r = days
+      ? await pool.query(`SELECT item, SUM(n)::int AS n FROM equip_uses WHERE day > (now() AT TIME ZONE 'Europe/Paris')::date - $1::int GROUP BY item ORDER BY n DESC`, [days])
+      : await pool.query(`SELECT item, SUM(n)::int AS n FROM equip_uses GROUP BY item ORDER BY n DESC`);
+    res.json({ items: r.rows, total: r.rows.reduce((a, x) => a + x.n, 0) });
   }));
 
   router.post("/admin/reset-password", adminOnly, wrap(async (req, res) => {
