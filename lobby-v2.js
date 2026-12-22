@@ -54,6 +54,7 @@
         '<button type="button" class="lv2-tab" data-tab="shop" aria-label="Magasin"><svg viewBox="0 0 24 24"><path d="M4 8l1-4h14l1 4M4 8v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8M4 8h16M9 12a3 3 0 0 0 6 0"/></svg><small>Magasin</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="home" aria-label="Lobby"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><small>Lobby</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="group" aria-label="Personnage et amis"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><small>Personnage</small></button>' +
+        '<button type="button" class="lv2-tab" data-tab="team" aria-label="Équipe"><span class="lv2-emo">🤝</span><small>Équipe</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="staff" aria-label="Staff" hidden><svg viewBox="0 0 24 24"><path d="M3 18h18v2.2H3zM3 7l4.6 4.2L12 4l4.4 7.2L21 7l-2 9.2H5z"/></svg><small>Staff</small></button>' +
       '</nav>' +
       '<div class="lv2-bl">' +
@@ -175,6 +176,7 @@
     active = tab; placeIndicator(null);
     if (tab === 'shop') { closeAllPanels(); try { Shop.open(); } catch (_) { clickOrig('btn-shop'); } }
     else if (tab === 'group') { closeAllPanels(); try { var s = $('shop'); if (s && s.classList.contains('open')) Shop.close(); } catch (_) {} setTimeout(function () { clickOrig('btn-groups'); }, 60); }
+    else if (tab === 'team') { closeAllPanels(); setTimeout(function () { if (window.TrugoTeam) TrugoTeam.open(); else clickOrig('btn-team'); }, 60); }
     else if (tab === 'staff') { closeAllPanels(); setTimeout(function () { clickOrig('btn-staff'); }, 60); }
     else { closeAllPanels(); }
     setTimeout(function () { toggleRail(false); }, 380);
@@ -185,7 +187,7 @@
   function shopOpen() { var s = $('shop'); return !!(s && s.classList.contains('open')); }
   function syncActive() {
     if (!built) return;
-    var a = shopOpen() ? 'shop' : (Q('#panel-staff.open') ? 'staff' : (groupOpen() ? 'group' : 'home'));
+    var a = shopOpen() ? 'shop' : (Q('#panel-staff.open') ? 'staff' : (Q('#panel-team.open') ? 'team' : (groupOpen() ? 'group' : 'home')));
     if (a !== active) { active = a; placeIndicator(); }
     var fr = $('lv2-friends'); if (fr) fr.hidden = !(a === 'group');
   }
@@ -338,6 +340,7 @@
     return null;
   }
   function openInfos() {
+    if (window.TrugoInfos) { TrugoInfos.open(); return; }
     var b = findInfosBtn(); if (b) { b.click(); return; }
     sheet('lv2-info-sheet',
       '<h3>Infos</h3><div class="lv2-guide">' +
@@ -491,11 +494,13 @@
   function fdate(x) { try { return new Date(x).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } }
   function openAdmin() {
     sheet('lv2-admin',
-      '<h3>🛠️ Outils admin</h3><div class="lv2-tabs"><button type="button" class="on" data-t="msg">📬 Messages</button><button type="button" data-t="plus">✨ Trugo+</button><button type="button" data-t="pwd">🔑 Mot de passe</button></div>' +
+      '<h3>🛠️ Outils admin</h3><div class="lv2-tabs"><button type="button" class="on" data-t="msg">📬 Messages</button><button type="button" data-t="plus">✨ Trugo+</button><button type="button" data-t="pwd">🔑 Mot de passe</button><button type="button" data-t="ann">📢 Annonce</button></div>' +
       '<div class="lv2-ap" data-p="msg"><div id="lv2-a-list" class="lv2-alist">Chargement…</div></div>' +
       '<div class="lv2-ap" data-p="plus" hidden><p class="lv2-who2">Donne le Trugo+ à un joueur (jusqu’à la fin de la saison 2).</p><div class="lv2-row"><input id="lv2-a-plus" placeholder="Pseudo du joueur" maxlength="30" autocomplete="off"><button type="button" class="lv2-btn" id="lv2-a-give">Donner</button><button type="button" class="lv2-btn ghost" id="lv2-a-rev">Retirer</button></div></div>' +
-      '<div class="lv2-ap" data-p="pwd" hidden><p class="lv2-who2">Les mots de passe sont chiffrés : personne ne peut les lire, même toi. Tu peux créer un <b>mot de passe temporaire</b> pour un joueur qui l’a oublié.</p><div class="lv2-row"><input id="lv2-a-user" placeholder="Pseudo du joueur" maxlength="30" autocomplete="off"><button type="button" class="lv2-btn" id="lv2-a-reset">Générer</button></div><div id="lv2-a-tmp" class="lv2-tmp" hidden></div></div><p class="lv2-msg"></p>',
+      '<div class="lv2-ap" data-p="pwd" hidden><p class="lv2-who2">Les mots de passe sont chiffrés : personne ne peut les lire, même toi. Tu peux créer un <b>mot de passe temporaire</b> pour un joueur qui l’a oublié.</p><div class="lv2-row"><input id="lv2-a-user" placeholder="Pseudo du joueur" maxlength="30" autocomplete="off"><button type="button" class="lv2-btn" id="lv2-a-reset">Générer</button></div><div id="lv2-a-tmp" class="lv2-tmp" hidden></div></div><div class="lv2-ap" data-p="ann" hidden><p class="lv2-who2">Ce texte s’affiche en premier dans « Infos » pour tous les joueurs. Laisse vide pour retirer l’annonce.</p><textarea id="lv2-a-ann" rows="4" maxlength="1200" placeholder="Ton annonce…"></textarea><button type="button" class="lv2-btn lv2-wide" id="lv2-a-pub">Publier l’annonce</button></div><p class="lv2-msg"></p>',
       function (s) {
+        apiGet('announcement').then(function (d) { Q('#lv2-a-ann', s).value = d.text || ''; }).catch(function () {});
+        Q('#lv2-a-pub', s).addEventListener('click', function () { api('admin/announce', { text: Q('#lv2-a-ann', s).value }).then(function (d) { msg(s, '✓ ' + d.message, true); }).catch(function (er) { msg(s, er.message, false); }); });
         function show(t) { QA('.lv2-ap', s).forEach(function (x) { x.hidden = x.dataset.p !== t; }); QA('.lv2-tabs button', s).forEach(function (x) { x.classList.toggle('on', x.dataset.t === t); }); msg(s, '', true); }
         Q('.lv2-tabs', s).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) show(b.dataset.t); });
         function load() {
@@ -527,6 +532,7 @@
 
   /* ---------------- démarrage ---------------- */
   function boot() { decorateLogin(); if ($('screen-lobby')) build(); else document.addEventListener('DOMContentLoaded', function () { decorateLogin(); build(); }); }
-  window.TrugoLobby2 = { rebuild: function () { renderProfile(); sync(); }, openProfile: openProfile, openSettings: openSettings, toggleRail: toggleRail, activate: activate };
+  window.TrugoLobby2 = { sheet: sheet, api: api, apiGet: apiGet, msg: msg, esc: esc, user: user, closeAllPanels: closeAllPanels, rebuild: function () { renderProfile(); sync(); }, openProfile: openProfile, openSettings: openSettings, toggleRail: toggleRail, activate: activate };
   boot();
+  try { var xc = document.createElement('link'); xc.rel = 'stylesheet'; xc.href = 'lobby-extras.css'; document.head.appendChild(xc); var xs = document.createElement('script'); xs.src = 'lobby-extras.js'; document.head.appendChild(xs); } catch (_) {}
 })();
