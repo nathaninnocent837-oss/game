@@ -53,7 +53,11 @@
   /* =============== 3. 8 victoires quotidiennes =============== */
   var D8_MAX = 8, D8_FROM = 3;
   function d8Key() { return 'trugo_d8_' + user(); }
-  function d8Load() { var d = jget(d8Key(), null), day = parisDay(); if (!d || d.d !== day) d = { d: day, w: 0, r: {} }; return d; }
+  function d8Load() {
+    var d = jget(d8Key(), null), day = parisDay(); if (!d || d.d !== day) d = { d: day, w: 0, r: {} };
+    if (!d.p) { d.p = {}; for (var n = D8_FROM; n <= D8_MAX; n++) d.p[n] = d8Reward(n); d8Save(d); }   /* récompenses tirées pour la journée, visibles d'avance */
+    return d;
+  }
   function d8Save(d) { ls(d8Key(), JSON.stringify(d)); }
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
   function d8Reward(n) {
@@ -64,18 +68,22 @@
   function d8Build() {
     var br = Q('.lv2-br'), play = $('lv2-play'); if (!br || !play || $('lx-leds')) return !!$('lx-leds');
     var w = document.createElement('div'); w.id = 'lx-leds'; w.className = 'lx-leds'; w.setAttribute('role', 'button'); w.title = 'Victoires du jour';
-    var h = ''; for (var i = 1; i <= D8_MAX; i++) h += '<i data-n="' + i + '"' + (i >= D8_FROM ? ' class="g"' : '') + '></i>';
+    var h = ''; for (var i = 1; i <= D8_MAX; i++) h += '<div class="lx-c"><i data-n="' + i + '"' + (i >= D8_FROM ? ' class="g"' : '') + '></i><u data-n="' + i + '"></u></div>';
     w.innerHTML = '<div class="lx-led-row">' + h + '</div><small id="lx-led-t"></small>';
     br.insertBefore(w, play); w.addEventListener('click', d8Sheet); d8Render(); return true;
   }
   function d8Render(flash) {
     var d = d8Load(); QA('#lx-leds i').forEach(function (e) { var n = +e.dataset.n, on = n <= d.w; e.classList.toggle('on', on); if (flash && n === d.w) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } });
-    var t = $('lx-led-t'); if (t) t.textContent = d.w >= D8_MAX ? '★ 8/8 victoires' : 'Victoires du jour ' + d.w + '/' + D8_MAX;
+    QA('#lx-leds u').forEach(function (e) { var n = +e.dataset.n, pl = d.p && d.p[n]; if (!pl) { e.textContent = ''; return; } e.textContent = (pl.t === 'box' ? '🎁' : '🪙') + (pl.t === 'box' ? (pl.n > 1 ? '×' + pl.n : '') : ''); e.title = pl.label; e.classList.toggle('got', n <= d.w); e.classList.toggle('nxt', n === Math.max(D8_FROM, d.w + 1)); });
+    var t = $('lx-led-t'); if (t) { var nx = d.w < D8_MAX ? d.p[Math.max(D8_FROM, d.w + 1)] : null; t.textContent = d.w >= D8_MAX ? '★ 8/8 victoires' : 'Victoires ' + d.w + '/' + D8_MAX + (nx ? ' · prochaine : ' + nx.label : ''); }
   }
+  /* vague de lumière qui parcourt les LED de temps en temps */
+  function d8Wave() { var l = QA('#lx-leds i'); l.forEach(function (e, i) { setTimeout(function () { e.classList.remove('wv'); void e.offsetWidth; e.classList.add('wv'); }, i * 90); }); }
+  setInterval(function () { try { if ($('lx-leds')) d8Wave(); } catch (_) {} }, 9000);
   function d8Win() {
     var d = d8Load(); if (d.w >= D8_MAX) { toast('🏆 8/8 victoires aujourd’hui !'); return; }
     d.w++; var rw = null;
-    if (d.w >= D8_FROM && !d.r[d.w]) { rw = d8Reward(d.w); d.r[d.w] = rw.label; }
+    if (d.w >= D8_FROM && !d.r[d.w]) { rw = d.p[d.w] || d8Reward(d.w); d.r[d.w] = rw.label; }
     d8Save(d); d8Render(true);
     if (rw) { try { if (rw.t === 'box') Shop.addBoxes(rw.n); else Shop.addCoins(rw.n); } catch (_) {} setTimeout(function () { rewardPop(d.w, rw); }, 1600); }
     else toast('🔥 Victoire ' + d.w + '/' + D8_MAX + (d.w < D8_FROM ? ' · récompense à la ' + D8_FROM + 'e' : ''));
@@ -83,13 +91,15 @@
   function toast(t) { try { Shop.toast(t); } catch (_) {} }
   function rewardPop(n, rw) {
     var o = document.createElement('div'); o.className = 'lx-rew';
-    o.innerHTML = '<div class="lx-rew-card"><div class="lx-rew-ico">' + (rw.t === 'box' ? '🎁' : '🪙') + '</div><small>Victoire ' + n + '/' + D8_MAX + '</small><b>' + esc(rw.label) + '</b></div>';
-    document.body.appendChild(o); try { Shop.sfx('fanfare'); var r = Q('.lx-rew-card', o).getBoundingClientRect(); Shop.burst(r.left + r.width / 2, r.top + 30, rw.t === 'box' ? ['🎁', '✨', '⭐'] : ['🪙', '✨', '⭐'], 16); } catch (_) {}
-    setTimeout(function () { o.classList.add('out'); setTimeout(function () { o.remove(); }, 400); }, 2600);
+    var ico = rw.t === 'box' ? '🎁' : '🪙';
+    o.innerHTML = '<div class="lx-rew-rays"></div><div class="lx-rew-card"><div class="lx-rew-leds">' + Array.apply(null, Array(D8_MAX)).map(function (_, i) { return '<i class="' + (i < n ? 'on' : '') + (i + 1 === n ? ' cur' : '') + '" style="--i:' + i + '"></i>'; }).join('') + '</div><div class="lx-rew-ico">' + ico + '</div><small>Victoire ' + n + '/' + D8_MAX + '</small><b>' + esc(rw.label) + '</b></div>' +
+      Array.apply(null, Array(16)).map(function (_, i) { return '<em style="--a:' + (i * 22.5) + 'deg;--d:' + (90 + (i % 3) * 40) + 'px">' + ico + '</em>'; }).join('');
+    document.body.appendChild(o); try { Shop.sfx('fanfare'); var r = Q('.lx-rew-card', o).getBoundingClientRect(); Shop.burst(r.left + r.width / 2, r.top + 30, rw.t === 'box' ? ['🎁', '✨', '⭐'] : ['🪙', '✨', '⭐'], 20); } catch (_) {}
+    setTimeout(function () { o.classList.add('out'); setTimeout(function () { o.remove(); }, 400); }, 3000);
   }
   function d8Sheet() {
     if (!L.sheet) return; var d = d8Load(), rows = '';
-    for (var i = 1; i <= D8_MAX; i++) rows += '<li class="' + (i <= d.w ? 'done' : '') + '"><span class="n">' + i + '</span><span>' + (i < D8_FROM ? 'Victoire' : (d.r[i] ? d.r[i] : '🎁 Récompense aléatoire')) + '</span><span class="s">' + (i <= d.w ? '✓' : '') + '</span></li>';
+    for (var i = 1; i <= D8_MAX; i++) rows += '<li class="' + (i <= d.w ? 'done' : '') + '"><span class="n">' + i + '</span><span>' + (i < D8_FROM ? 'Victoire' : (d.r[i] ? d.r[i] : (d.p && d.p[i] ? d.p[i].label : '🎁 Récompense'))) + '</span><span class="s">' + (i <= d.w ? '✓' : '') + '</span></li>';
     L.sheet('lx-d8', '<h3>🔥 8 victoires par jour</h3><p class="lv2-who2">Une victoire = une 1re place. À partir de la 3e, chaque victoire donne une récompense aléatoire (boîte ou pièces). Remise à zéro chaque jour à minuit.</p><ul class="lx-d8list">' + rows + '</ul>');
   }
   function hookWins() {
@@ -218,10 +228,21 @@
     /* 4 : équipements retirés */
     function warn() {
       var n = Date.now(), end = T('2027-01-01T00:00:00+01:00'), w = $('lx-warn'); if (!w) return;
-      w.innerHTML = '<div class="lx-warn-card"><div class="lx-4"><span>🔵</span><span>🌙</span><span>💃</span><span>🎤</span></div><p><b>Bluwer, Nightark, Dancing et Conceric</b> sont les 4 seuls équipements retirés du jeu. Ils ne sont disponibles que jusqu’au 31 décembre.</p>' +
-        '<div class="lx-cd">' + (n < end ? 'Retrait dans <b>' + dur(end - n) + '</b>' : 'Retirés depuis le 1er janvier 2027') + '</div></div>';
+      var EQ = [['🔵', 'Bluwer', null], ['🌙', 'Nightark', '2026-12-30T00:00:00+01:00'], ['💃', 'Dancing', '2026-12-29T00:00:00+01:00'], ['🎤', 'Conceric', '2026-12-26T00:00:00+01:00']];
+      var h = '<div class="lx-warn-card"><div class="lx-wh">Compte à rebours avant le retrait des 4 équipements</div><div class="lx-wg">';
+      EQ.forEach(function (q) {
+        var g = q[2] ? T(q[2]) : null, st = n >= end ? 'gone' : (g && n >= g ? 'grey' : 'ok'), line;
+        if (st === 'gone') line = '<b class="r">Retiré</b>';
+        else if (st === 'grey') line = '<span>⏳ Grisé · retrait dans</span><b>' + dur(end - n) + '</b>';
+        else if (g) line = '<span>Grisé dans</span><b>' + dur(g - n) + '</b><span class="s">puis retrait dans ' + dur(end - n) + '</span>';
+        else line = '<span>Retrait dans</span><b>' + dur(end - n) + '</b>';
+        h += '<div class="lx-wc ' + st + '"><i>' + q[0] + '</i><em>' + q[1] + '</em>' + line + '</div>';
+      });
+      h += '</div><div class="lx-cd">' + (n < end ? 'Tous retirés le <b>1er janvier à 00h</b>' : 'Retirés depuis le 1er janvier 2027') + '</div></div>';
+      w.innerHTML = h;
     }
-    warn(); infosTimer = setInterval(function () { if (!document.body.contains(o)) { clearInterval(infosTimer); return; } cards(); warn(); }, 15000);
+    warn(); var wt = setInterval(function () { if (!document.body.contains(o)) { clearInterval(wt); return; } warn(); }, 1000);
+    infosTimer = setInterval(function () { if (!document.body.contains(o)) { clearInterval(infosTimer); return; } cards(); }, 15000);
   }
   window.TrugoInfos = { open: openInfos };
   window.TrugoD8 = { win: d8Win, state: d8Load, render: d8Render };
@@ -386,4 +407,14 @@
     setTimeout(finish, DUR + 900);   // filet de securite si l'onglet est en arriere-plan
   }
   window.TrugoMode = { on: on, play: play };
+})();
+
+/* chargement des modules personnages (Barbara) et modes (panneau, plans, animation) */
+(function () {
+  try {
+    ['lobby-chars', 'lobby-modes'].forEach(function (n) {
+      var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = n + '.css'; document.head.appendChild(c);
+      var j = document.createElement('script'); j.src = n + '.js'; document.head.appendChild(j);
+    });
+  } catch (_) {}
 })();
