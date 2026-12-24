@@ -40,6 +40,9 @@
     var bg = '<rect width="320" height="220" rx="18" fill="url(#g' + id + ')"/>';
     var def = function (a, b) { return '<defs><linearGradient id="g' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs>'; };
     var floor = '<path d="M0 160 H320 V220 H0Z" fill="#0004"/>';
+    if (id.indexOf('trn') === 0) return W + def('#0c4a2a', '#06210f') + bg + '<g stroke="#ffffff55" stroke-width="2" fill="none"><rect x="20" y="130" width="280" height="80" rx="6"/><path d="M160 130 V210"/><circle cx="160" cy="170" r="22"/></g>' +
+      '<g transform="translate(160 66)"><path d="M-30 -34 H30 V-4 Q30 24 0 30 Q-30 24 -30 -4Z" fill="#ffd23f" stroke="#fff3b0" stroke-width="4"/><path d="M-30 -26 Q-52 -26 -46 -4 Q-42 10 -26 8" fill="none" stroke="#ffd23f" stroke-width="6"/><path d="M30 -26 Q52 -26 46 -4 Q42 10 26 8" fill="none" stroke="#ffd23f" stroke-width="6"/><rect x="-9" y="30" width="18" height="16" fill="#d9a21f"/><rect x="-26" y="44" width="52" height="11" rx="4" fill="#b8791b"/><path d="M0 -22 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1z" fill="#fff6c9"/></g>' +
+      '<g fill="#fff"><path d="M30 20 l4 -10 4 10z"/><path d="M286 24 l4 -10 4 10z"/></g></svg>';
     if (id === 'random') return W + def('#2a1760', '#0d0a2c') + bg + floor +
       '<g transform="translate(160 106) rotate(-14)"><rect x="-44" y="-44" width="88" height="88" rx="16" fill="#fff" stroke="#9b5cff" stroke-width="5"/><g fill="#2b1a5e"><circle cx="-22" cy="-22" r="7"/><circle cx="22" cy="-22" r="7"/><circle cx="0" cy="0" r="7"/><circle cx="-22" cy="22" r="7"/><circle cx="22" cy="22" r="7"/></g></g>' +
       '<g font-size="30" text-anchor="middle"><text x="60" y="70" class="fl">⚔️</text><text x="262" y="60" class="fl f2">👑</text><text x="52" y="170" class="fl f3">🏰</text><text x="268" y="168" class="fl">❓</text></g></svg>';
@@ -65,6 +68,7 @@
   function counts() { try { return JSON.parse(ls('trugo_modecount_' + user()) || '{}') || {}; } catch (_) { return {}; } }
   function bump(id) { var c = counts(); c[id] = (c[id] || 0) + 1; ls('trugo_modecount_' + user(), JSON.stringify(c)); }
   function curMode() {
+    try { if (window.TrugoTrn && TrugoTrn.selected()) return 'trn:' + TrugoTrn.selected().id; } catch (_) {}
     try { if (ls('trugo_lv2_ranked') === '1') return 'ranked'; } catch (_) {}
     var m = ls('trugo_mode_choice'); return MODES.some(function (x) { return x.id === m; }) ? m : 'random';
   }
@@ -74,35 +78,43 @@
   var panelOpen = false;
   function choose(id) {
     var sel;
+    if (id.indexOf('trn:') === 0) {
+      var tt = window.TrugoTrn ? TrugoTrn.mine().filter(function (x) { return 'trn:' + x.id === id; })[0] : null;
+      if (!tt) return; TrugoTrn.select(tt.id);
+      var rm = Q('#mode-panel .mp-mode[data-mode="' + (tt.mode === 'random' ? 'random' : tt.mode) + '"]'); if (rm) { try { rm.click(); } catch (_) {} }
+      toast('⭐ Tournoi : ' + tt.name); return;
+    }
+    if (window.TrugoTrn && TrugoTrn.selected()) TrugoTrn.select(null);
     if (id === 'ranked') sel = Q('#mode-panel [data-lv2="ranked"]'); else sel = Q('#mode-panel .mp-mode[data-mode="' + id + '"]');
     if (sel) { try { sel.click(); } catch (_) {} } else { ls('trugo_mode_choice', id); if (id === 'ranked') ls('trugo_lv2_ranked', '1'); }
-    var m = MODES.filter(function (x) { return x.id === id; })[0]; toast(m.ico + ' Mode : ' + m.name);
+    var m = MODES.filter(function (x) { return x.id === id; })[0]; if (m) toast(m.ico + ' Mode : ' + m.name);
   }
   function openPanel() {
     if (panelOpen) return; panelOpen = true;
+    var list = MODES.concat(window.TrugoTrn ? TrugoTrn.modeCards() : []);
     var cnt = counts(), best = null, bn = 0; Object.keys(cnt).forEach(function (k) { if (cnt[k] > bn) { bn = cnt[k]; best = k; } });
     var cur = curMode(), pq = pendingQuests();
     var o = document.createElement('div'); o.id = 'mq'; o.style.setProperty('--a', '#ff5c3a');
     o.innerHTML = '<div class="mq-bg"></div><button type="button" class="mq-x" aria-label="Fermer">✕</button><div class="mq-top"><b>CHOISIS TON MODE</b><small>Glisse de gauche à droite</small></div>' +
       '<button type="button" class="mq-arr l" aria-label="Précédent">‹</button><button type="button" class="mq-arr r" aria-label="Suivant">›</button>' +
-      '<div class="mq-track" id="mq-track">' + MODES.map(function (m) {
+      '<div class="mq-track" id="mq-track">' + list.map(function (m) {
         var badges = '';
-        if (m.q) badges += '<span class="bq">📜 Quêtes' + (pq ? ' · ' + pq + ' en cours' : '') + '</span>'; else badges += '<span class="bq no">📜 Pas de quêtes</span>';
+        if (m.trn) badges += '<span class="bt">⭐ Tournoi</span><span class="bq no">' + (m.phase === 'attack' ? '🔥 Combats en cours' : (m.phase === 'prep' ? '🟢 Inscriptions' : '🏁 Finale')) + '</span>'; else if (m.q) badges += '<span class="bq">📜 Quêtes' + (pq ? ' · ' + pq + ' en cours' : '') + '</span>'; else badges += '<span class="bq no">📜 Pas de quêtes</span>';
         if (best === m.id) badges += '<span class="bh">🔥 Le plus joué</span>';
         if (cur === m.id) badges += '<span class="ba">● Actif</span>';
         return '<section class="mq-card" data-id="' + m.id + '" style="--c:' + m.c + ';--c2:' + m.c2 + '"><div class="mq-stage">' + scene(m.id) + '</div>' +
           '<div class="mq-info"><small>' + esc(m.tag) + '</small><h2>' + m.ico + ' ' + esc(m.name) + '</h2><p>' + esc(m.d) + '</p><div class="mq-b">' + badges + '</div>' +
           '<button type="button" class="mq-pick" data-id="' + m.id + '"></button></div></section>';
-      }).join('') + '</div><div class="mq-dots">' + MODES.map(function () { return '<i></i>'; }).join('') + '</div>';
+      }).join('') + '</div><div class="mq-dots">' + list.map(function () { return '<i></i>'; }).join('') + '</div>';
     document.body.appendChild(o);
     var tr = $('mq-track'), cards = QA('.mq-card', o), dots = QA('.mq-dots i', o), picks = QA('.mq-pick', o);
-    function idx() { return Math.max(0, Math.min(MODES.length - 1, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)))); }
+    function idx() { return Math.max(0, Math.min(list.length - 1, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)))); }
     function paint() {
       var i = idx(), c = curMode();
       cards.forEach(function (k, n) { k.classList.toggle('act', n === i); }); dots.forEach(function (d, n) { d.classList.toggle('on', n === i); });
-      o.style.setProperty('--a', MODES[i].c); o.style.setProperty('--a2', MODES[i].c2);
+      o.style.setProperty('--a', list[i].c); o.style.setProperty('--a2', list[i].c2);
       picks.forEach(function (b) { var on = b.dataset.id === c; b.classList.toggle('eq', on); b.textContent = on ? '✓ MODE ACTIF' : 'CHOISIR CE MODE'; });
-      QA('.mq-arr', o)[0].style.visibility = i === 0 ? 'hidden' : 'visible'; QA('.mq-arr', o)[1].style.visibility = i === MODES.length - 1 ? 'hidden' : 'visible';
+      QA('.mq-arr', o)[0].style.visibility = i === 0 ? 'hidden' : 'visible'; QA('.mq-arr', o)[1].style.visibility = i === list.length - 1 ? 'hidden' : 'visible';
     }
     tr.addEventListener('scroll', paint, { passive: true });
     QA('.mq-arr', o)[0].addEventListener('click', function () { tr.scrollBy({ left: -tr.clientWidth, behavior: 'smooth' }); });
@@ -110,7 +122,7 @@
     function close() { panelOpen = false; o.classList.add('out'); setTimeout(function () { o.remove(); }, 260); }
     Q('.mq-x', o).addEventListener('click', close);
     picks.forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.id); paint(); setTimeout(close, 320); }); });
-    var start = MODES.findIndex(function (m) { return m.id === cur; }); tr.scrollLeft = Math.max(0, start) * tr.clientWidth; paint();
+    var start = list.findIndex(function (m) { return m.id === cur; }); tr.scrollLeft = Math.max(0, start) * tr.clientWidth; paint();
     requestAnimationFrame(function () { o.classList.add('in'); });
   }
   /* le panneau d'origine reste caché : on l'intercepte à l'ouverture */

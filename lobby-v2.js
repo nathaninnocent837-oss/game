@@ -55,6 +55,8 @@
         '<button type="button" class="lv2-tab" data-tab="home" aria-label="Lobby"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><small>Lobby</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="group" aria-label="Personnage et amis"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><small>Personnage</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="team" aria-label="Équipe"><span class="lv2-emo">🤝</span><small>Équipe</small></button>' +
+        '<button type="button" class="lv2-tab" data-tab="trn" aria-label="Tournois"><span class="lv2-emo">⭐</span><small>Tournois</small></button>' +
+        '<button type="button" class="lv2-tab" data-tab="rank" aria-label="Classement"><svg viewBox="0 0 24 24"><path d="M3 21h18M4 21v-8h5v8M9.5 21V7h5v14M15 21v-5h5v5"/><path d="M12 2.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/></svg><small>Classement</small></button>' +
         '<button type="button" class="lv2-tab" data-tab="staff" aria-label="Staff" hidden><svg viewBox="0 0 24 24"><path d="M3 18h18v2.2H3zM3 7l4.6 4.2L12 4l4.4 7.2L21 7l-2 9.2H5z"/></svg><small>Staff</small></button>' +
       '</nav>' +
       '<div class="lv2-bl">' +
@@ -177,6 +179,8 @@
     if (tab === 'shop') { closeAllPanels(); try { Shop.open(); } catch (_) { clickOrig('btn-shop'); } }
     else if (tab === 'group') { closeAllPanels(); try { var s = $('shop'); if (s && s.classList.contains('open')) Shop.close(); } catch (_) {} setTimeout(function () { clickOrig('btn-groups'); }, 60); }
     else if (tab === 'team') { closeAllPanels(); setTimeout(function () { if (window.TrugoTeam) TrugoTeam.open(); else clickOrig('btn-team'); }, 60); }
+    else if (tab === 'trn') { closeAllPanels(); setTimeout(function () { try { TrugoTrn.open(); } catch (_) {} }, 60); }
+    else if (tab === 'rank') { try { TrugoTrn.openRank(); } catch (_) { closeAllPanels(); } }
     else if (tab === 'staff') { closeAllPanels(); setTimeout(function () { clickOrig('btn-staff'); }, 60); }
     else { closeAllPanels(); }
     setTimeout(function () { toggleRail(false); }, 380);
@@ -527,7 +531,11 @@
   /* ---------------- Trugo+ offert par l'admin ---------------- */
   function grantPoll() {
     if (!user()) return;
-    apiGet('grants').then(function (d) { if (d.plus) { try { if (Shop.grantPlus()) Shop.toast('✨ L’admin t’a offert le Trugo+ !'); } catch (_) {} } }).catch(function () {});
+    apiGet('grants').then(function (d) {
+      var k = 'trugo_plus_tmp_' + user();
+      if (d.plus) { try { if (Shop.grantPlus()) { try { localStorage.setItem(k, '1'); } catch (_) {} Shop.toast('✨ Tu as reçu le Trugo+ !'); } } catch (_) {} }
+      else { try { if (localStorage.getItem(k) === '1') { localStorage.removeItem(k); if (Shop.dropPlus) { Shop.dropPlus(); Shop.toast('Ton Trugo+ offert est terminé.'); } } } catch (_) {} }   /* Trugo+ temporaire (tournoi) expiré */
+    }).catch(function () {});
   }
 
   /* ---------------- démarrage ---------------- */

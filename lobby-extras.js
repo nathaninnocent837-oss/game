@@ -412,7 +412,7 @@
 /* chargement des modules personnages (Barbara) et modes (panneau, plans, animation) */
 (function () {
   try {
-    ['lobby-chars', 'lobby-modes'].forEach(function (n) {
+    ['lobby-chars', 'lobby-modes', 'trn'].forEach(function (n) {
       var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = n + '.css'; document.head.appendChild(c);
       var j = document.createElement('script'); j.src = n + '.js'; document.head.appendChild(j);
     });
