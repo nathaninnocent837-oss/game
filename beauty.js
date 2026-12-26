@@ -214,18 +214,31 @@
   }
   var bigCount = 0;
 
+  /* ---------- chargement des sons intégrés (beauty-a-*.js / beauty-crowd.js) ---------- */
+  var JSQ = {};
+  function loadJs(src, cb) { if (JSQ[src]) { JSQ[src].push(cb); return; } JSQ[src] = [cb]; var s = document.createElement('script'); s.src = src; var done = function (ok) { var l = JSQ[src]; delete JSQ[src]; l.forEach(function (f) { try { f(ok); } catch (_) {} }); }; s.onload = function () { done(true); }; s.onerror = function () { done(false); }; document.head.appendChild(s); }
+  function ensureTrack(slug, cb) { window.BEAUTY_AUDIO = window.BEAUTY_AUDIO || {}; if (BEAUTY_AUDIO[slug]) return cb(); loadJs('beauty-a-' + slug + '.js', function () { cb(); }); }
+  function trackSrc(slug) { return (window.BEAUTY_AUDIO && BEAUTY_AUDIO[slug]) || ('beauty-' + slug + '.mp3'); }
+  function ensureCrowd(cb) { if (window.BEAUTY_CROWD) return cb(); loadJs('beauty-crowd.js', function () { cb(); }); }
+  function crowdSrc(n) { return (window.BEAUTY_CROWD && BEAUTY_CROWD[n]) || ('beauty-crowd-' + n + '.mp3'); }
+  function prime() { if (!queue.length) shuffle(); ensureTrack(TRACKS[queue[0]][0], function () {}); ensureCrowd(function () {}); }
+
   /* ---------- musique + battements ---------- */
   var music = null, trk = null, bi = 0, queue = [], playedIds = {}, synth = { t: 0, next: 0 }, crowd = {}, musicFailed = false, beats = null;
   function shuffle() { queue = TRACKS.map(function (x, i) { return i; }); for (var i = queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = queue[i]; queue[i] = queue[j]; queue[j] = t; } }
   function nextTrack() {
     if (!queue.length) shuffle(); var ti = queue.shift(), tr = TRACKS[ti]; trk = tr; bi = 0;
     beats = window.BEAUTY_BEATS && BEAUTY_BEATS[tr[0]] || null;
-    if (music) { try { music.pause(); music.onended = null; music.onerror = null; } catch (_) {} }
-    music = new Audio('beauty-' + tr[0] + '.mp3'); music.volume = vol; music.preload = 'auto';
-    music.onended = function () { if (live) nextTrack(); };
-    music.onerror = function () { musicFailed = true; };
-    var pr = music.play(); if (pr && pr.catch) pr.catch(function () { musicFailed = true; });
+    if (music) { try { music.pause(); music.onended = null; music.onerror = null; } catch (_) {} } music = null;
     showNow(tr[1]);
+    ensureTrack(tr[0], function () {
+      if (!live || trk !== tr) return;
+      music = new Audio(trackSrc(tr[0])); music.volume = vol; music.preload = 'auto';
+      music.onended = function () { if (live) nextTrack(); };
+      music.onerror = function () { musicFailed = true; };
+      var pr = music.play(); if (pr && pr.catch) pr.catch(function () { musicFailed = true; });
+      if (!queue.length) shuffle(); ensureTrack(TRACKS[queue[0]][0], function () {});           // précharge la suivante
+    });
   }
   var vol = 0.85;
   function setVol(v) { vol = v; if (music) try { music.volume = Math.max(0, Math.min(1, v)); } catch (_) {} }
@@ -296,11 +309,11 @@
     if (sec <= 10 && sec >= 1) {
       if (!finale) { finale = true; setVol(0.42); $('bx-crowd').classList.add('on'); root.classList.add('fin'); }
       var e = $('bx-count'); e.innerHTML = '<div class="bxn n' + (sec > 6 ? 'a' : sec > 3 ? 'b' : 'c') + '"><i></i><b>' + sec + '</b></div>'; if (sec === 10) e.dataset.cap = 'FIN DANS';
-      var cl = crowd[sec]; if (cl) { try { cl.currentTime = 0; cl.volume = 0.95; var pr = cl.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (_) {} }
-      sfxBlip([sec <= 3 ? 880 : 660], 0.16, 'square', 0.08); flash(col(sec <= 3 ? '#ff2e4d' : '#27f3ff'), 0.16);
+      var cl = crowd[sec]; if (cl) { try { cl.currentTime = 0; cl.volume = 0.32; var pr = cl.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (_) {} }
+      sfxBlip([sec <= 3 ? 880 : 660], 0.16, 'square', 0.035); flash(col(sec <= 3 ? '#ff2e4d' : '#27f3ff'), 0.16);
       for (var i = 0; i < (sec <= 3 ? 3 : 1); i++) launch(['chrys', 'peony', 'ring'][i % 3], 1.1, 0.4 + i * 0.07);
     } else if (sec === 0) {
-      var c0 = crowd[0]; if (c0) { try { c0.currentTime = 0; c0.volume = 1; var p0 = c0.play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (_) {} }
+      var c0 = crowd[0]; if (c0) { try { c0.currentTime = 0; c0.volume = 0.6; var p0 = c0.play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (_) {} }
       var e0 = $('bx-count'); if (e0) e0.innerHTML = '<div class="bxn nd"><b>🎆</b></div>';
       ['willow', 'palm', 'chrys', 'heart', 'willow', 'ring', 'crackle'].forEach(function (t, i) { launch(t, 1.5, 0.35 + i * 0.06, SLOTS[i]); });
     }
@@ -326,11 +339,11 @@
     build(); finale = false; lastSec = -1; chain = {}; spree = {}; wasAlive = {}; seen = {}; shells = []; timed = []; bigCount = 0; slot = Math.floor(Math.random() * 6);
     BAN.forEach(function (id) { var b = $('ability-' + id); if (b) b.style.display = 'none'; });
     try { AudioEngine.stopCombatMusic(); } catch (_) {}
-    actx(); for (var i = 0; i <= 10; i++) { var a = new Audio('beauty-crowd-' + i + '.mp3'); a.preload = 'auto'; crowd[i] = a; }
+    actx(); ensureCrowd(function () { if (!live) return; for (var i = 0; i <= 10; i++) { var a = new Audio(crowdSrc(i)); a.preload = 'auto'; crowd[i] = a; } });
     night(true);
     var pre = function () { if (!window.BEAUTY_BEATS) return false; return true; };
     if (!pre()) { var s = document.createElement('script'); s.src = 'beauty-beats.js'; s.onload = function () { if (live && trk) beats = BEAUTY_BEATS[trk[0]] || null; }; document.head.appendChild(s); }
-    musicFailed = false; synth = { t: 0, next: 1.2 }; setVol(0.85); queue = []; nextTrack();
+    musicFailed = false; synth = { t: 0, next: 1.2 }; setVol(0.85); nextTrack();
     var resume = function () { actx(); if (music && music.paused && live) { var p = music.play(); if (p && p.catch) p.catch(function () {}); } };
     document.addEventListener('pointerdown', resume, { once: true });
     last = now(); raf = requestAnimationFrame(frame); ivK = setInterval(killsLoop, 130);
@@ -355,13 +368,13 @@
     var d = e.detail || {}; wrapRetired(); wrapAudio();
     if (selected() && d.mode === 'frappe' && !d.ranked) { wrapRetired(); startLive(); } else stopLive();
   });
-  document.addEventListener('trugo:match-end', function () { if (live && finale && crowd[0]) { try { crowd[0].currentTime = 0; crowd[0].volume = 1; var p0 = crowd[0].play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (_) {} } stopLive(); });
+  document.addEventListener('trugo:match-end', function () { if (live && finale && crowd[0]) { try { crowd[0].currentTime = 0; crowd[0].volume = 0.6; var p0 = crowd[0].play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (_) {} } stopLive(); });
   setTimeout(wrapRetired, 1500); setTimeout(wrapAudio, 1500);
 
   window.TrugoBeauty = {
     active: active, selected: selected, modeCards: modeCards, scene: scene, ban: BAN,
     dur: function () { return selected() ? DUR : 0; },
-    select: function (on) { ls(KEY, on ? '1' : null); },
+    select: function (on) { ls(KEY, on ? '1' : null); if (on && active()) prime(); },
     isLive: function () { return live; },
     _dbg: function () { return { t: mtime(), trk: trk && trk[0], bi: bi, failed: musicFailed, shells: shells.length, alive: alive(), vol: music && music.volume, paused: music && music.paused }; }, _fire: function (lv) { if (FW) fire(lv, 0.5); }, _count: countdown, _launch: launch, _kill: onKill
   };
