@@ -221,28 +221,44 @@
   function trackSrc(slug) { return (window.BEAUTY_AUDIO && BEAUTY_AUDIO[slug]) || ('beauty-' + slug + '.mp3'); }
   function ensureCrowd(cb) { if (window.BEAUTY_CROWD) return cb(); loadJs('beauty-crowd.js', function () { cb(); }); }
   function crowdSrc(n) { return (window.BEAUTY_CROWD && BEAUTY_CROWD[n]) || ('beauty-crowd-' + n + '.mp3'); }
-  function prime() { if (!queue.length) shuffle(); ensureTrack(TRACKS[queue[0]][0], function () {}); ensureCrowd(function () {}); }
+  function prime() { if (!queue.length) shuffle(); ensureTrack(TRACKS[queue[0]][0], function () {}); ensureCrowd(function () {}); try { actx(); } catch (_) {} }
 
   /* ---------- musique + battements ---------- */
   var music = null, trk = null, bi = 0, queue = [], playedIds = {}, synth = { t: 0, next: 0 }, crowd = {}, musicFailed = false, beats = null;
   function shuffle() { queue = TRACKS.map(function (x, i) { return i; }); for (var i = queue.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = queue[i]; queue[i] = queue[j]; queue[j] = t; } }
+  /* La musique passe par WebAudio (comme la musique des équipements) : pas de lecteur, pas de pause possible,
+     ni par la touche média du téléphone/clavier, ni par la notification du navigateur. Elle ne s'arrête qu'à la fin de la partie. */
+  var DEC = {}, DECQ = {};
+  function b64buf(uri) { var s = atob(uri.slice(uri.indexOf(',') + 1)), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+  function decodeTrack(slug, cb) {
+    if (DEC[slug]) return cb(DEC[slug]); if (DECQ[slug]) { DECQ[slug].push(cb); return; } DECQ[slug] = [cb];
+    ensureTrack(slug, function () {
+      var c = actx(), fin = function (b) { var l = DECQ[slug]; delete DECQ[slug]; if (b) DEC[slug] = b; l.forEach(function (f) { try { f(b); } catch (_) {} }); };
+      if (!c) return fin(null);
+      var done = false, ab; try { ab = b64buf(trackSrc(slug)); } catch (_) { return fin(null); }
+      var ok = function (b) { if (!done) { done = true; fin(b); } }, ko = function () { if (!done) { done = true; fin(null); } };
+      try { var pr = c.decodeAudioData(ab, ok, ko); if (pr && pr.then) pr.then(ok, ko); } catch (_) { ko(); }
+    });
+  }
+  function stopMusic() { if (!music) return; var m = music; music = null; m.dead = true; try { m.src.onended = null; m.src.stop(); } catch (_) {} try { m.src.disconnect(); m.gain.disconnect(); } catch (_) {} }
   function nextTrack() {
     if (!queue.length) shuffle(); var ti = queue.shift(), tr = TRACKS[ti]; trk = tr; bi = 0;
     beats = window.BEAUTY_BEATS && BEAUTY_BEATS[tr[0]] || null;
-    if (music) { try { music.pause(); music.onended = null; music.onerror = null; } catch (_) {} } music = null;
-    showNow(tr[1]);
-    ensureTrack(tr[0], function () {
-      if (!live || trk !== tr) return;
-      music = new Audio(trackSrc(tr[0])); music.volume = vol; music.preload = 'auto';
-      music.onended = function () { if (live) nextTrack(); };
-      music.onerror = function () { musicFailed = true; };
-      var pr = music.play(); if (pr && pr.catch) pr.catch(function () { musicFailed = true; });
-      if (!queue.length) shuffle(); ensureTrack(TRACKS[queue[0]][0], function () {});           // précharge la suivante
+    stopMusic(); showNow(tr[1]);
+    decodeTrack(tr[0], function (buf) {
+      if (!live || trk !== tr) return; var c = actx();
+      if (!buf || !c) { musicFailed = true; return; }
+      var src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(c.destination);
+      var m = { src: src, gain: g, t0: c.currentTime + 0.05, dead: false }; music = m;
+      src.onended = function () { if (live && !m.dead) { m.dead = true; delete DEC[tr[0]]; nextTrack(); } };
+      src.start(m.t0);
+      var pre = function () { if (!live || m.dead) return; if (!queue.length) shuffle(); decodeTrack(TRACKS[queue[0]][0], function () {}); };   // prépare la suivante
+      setTimeout(pre, Math.max(1000, (buf.duration - 35) * 1000));
     });
   }
   var vol = 0.85;
-  function setVol(v) { vol = v; if (music) try { music.volume = Math.max(0, Math.min(1, v)); } catch (_) {} }
-  function mtime() { return (music && !music.paused && music.currentTime > 0) ? music.currentTime : -1; }
+  function setVol(v) { vol = v; if (music) try { music.gain.gain.value = Math.max(0, Math.min(1, v)); } catch (_) {} }
+  function mtime() { if (!music || !ac || ac.state !== 'running') return -1; var t = ac.currentTime - music.t0; return t > 0 ? t : -1; }
   function beatLoop(dt) {
     var mt = mtime();
     if (mt >= 0 && beats) {
@@ -344,13 +360,13 @@
     var pre = function () { if (!window.BEAUTY_BEATS) return false; return true; };
     if (!pre()) { var s = document.createElement('script'); s.src = 'beauty-beats.js'; s.onload = function () { if (live && trk) beats = BEAUTY_BEATS[trk[0]] || null; }; document.head.appendChild(s); }
     musicFailed = false; synth = { t: 0, next: 1.2 }; setVol(0.85); nextTrack();
-    var resume = function () { actx(); if (music && music.paused && live) { var p = music.play(); if (p && p.catch) p.catch(function () {}); } };
+    var resume = function () { actx(); };
     document.addEventListener('pointerdown', resume, { once: true });
     last = now(); raf = requestAnimationFrame(frame); ivK = setInterval(killsLoop, 130);
   }
   function stopLive() {
     if (!live) return; live = false; cancelAnimationFrame(raf); clearInterval(ivK); document.body.classList.remove('bx-live');
-    try { if (music) { music.pause(); music.onended = null; } } catch (_) {} music = null;
+    stopMusic(); DEC = {};
     Object.keys(crowd).forEach(function (k) { if (k !== '0') try { crowd[k].pause(); } catch (_) {} }); crowd = {};
     night(false);
     if (FW) { try { FW.sc.remove(FW.pts); FW.geo.dispose(); FW.mat.dispose(); } catch (_) {} FW = null; }
@@ -376,6 +392,6 @@
     dur: function () { return selected() ? DUR : 0; },
     select: function (on) { ls(KEY, on ? '1' : null); if (on && active()) prime(); },
     isLive: function () { return live; },
-    _dbg: function () { return { t: mtime(), trk: trk && trk[0], bi: bi, failed: musicFailed, shells: shells.length, alive: alive(), vol: music && music.volume, paused: music && music.paused }; }, _fire: function (lv) { if (FW) fire(lv, 0.5); }, _count: countdown, _launch: launch, _kill: onKill
+    _dbg: function () { return { t: mtime(), trk: trk && trk[0], bi: bi, failed: musicFailed, shells: shells.length, alive: alive(), vol: music && music.gain.gain.value, paused: !music }; }, _fire: function (lv) { if (FW) fire(lv, 0.5); }, _count: countdown, _launch: launch, _kill: onKill
   };
 })();
